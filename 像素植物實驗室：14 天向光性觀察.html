@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>像素植物實驗室：14 天向光性觀察</title>
+<style>
+:root{--bg:#f1f5ee;--fg:#1d2a1a;--card:#fff;--bd:#c9d8be;--ac:#2f9e44;--soft:#e4f0da;--bad:#c0392b;--l0:#ebedf0;--l1:#9be9a8;--l2:#40c463;--l3:#30a14e;--l4:#216e39;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1117;--fg:#e6edf3;--card:#161b22;--bd:#30363d;--ac:#3fb950;--soft:#1c2a1f;--bad:#ff7b72;--l0:#161b22;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1117;--fg:#e6edf3;--card:#161b22;--bd:#30363d;--ac:#3fb950;--soft:#1c2a1f;--bad:#ff7b72;--l0:#161b22;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 "Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+#w{max-width:760px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:0 0 8px}h2{font-size:17px;margin:4px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:12px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.g3>div{text-align:center;font-size:14px}
+canvas{width:100%;image-rendering:pixelated;border:2px solid var(--bd);border-radius:6px;display:block}
+select,button{font:inherit;color:var(--fg)}
+select{background:var(--card);border:2px solid var(--bd);border-radius:6px;padding:4px;max-width:100%;margin:3px 0}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:6px;padding:8px 16px;cursor:pointer;font-weight:700;margin:2px}
+.btn.alt{background:var(--card);color:var(--fg);border:2px solid var(--bd)}
+input[type=range]{width:100%}
+.msg{margin-top:8px;padding:8px 12px;border-radius:8px;background:var(--soft)}
+.msg.bad{background:transparent;border:1px solid var(--bad);color:var(--bad)}
+.grid{display:flex;gap:3px;flex-wrap:wrap;margin:2px 0 8px}
+.grid i{width:18px;height:18px;border-radius:3px;background:var(--l0);border:1px solid var(--bd);cursor:pointer}
+.grid i.l1{background:var(--l1)}.grid i.l2{background:var(--l2)}.grid i.l3{background:var(--l3)}.grid i.l4{background:var(--l4)}
+.grid i.cur{outline:2px solid var(--fg)}
+.grid i.y1{background:#f6efb8}.grid i.y2{background:#ecdf80}.grid i.y3{background:#ddc840}.grid i.y4{background:#b8a21c}
+.opt{display:block;width:100%;text-align:left;border:2px solid var(--bd);background:var(--card);border-radius:8px;padding:8px 12px;margin:6px 0;cursor:pointer}
+.opt.ok{border-color:var(--ac);background:var(--soft)}.opt.no{border-color:var(--bad)}
+</style>
+</head>
+<body>
+<div id="w">
+<h1>🌱 像素植物實驗室：14 天向光性觀察</h1>
+<div id="app"></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),app=$('#app');
+const LID=[['up','蓋子向上','☀ 光從上方進入'],['down','蓋子向下','☀ 光從下方進入'],['side','蓋子側面','☀ 光從右側進入'],['dark','完全遮光','🌑 完全沒有光']];
+const PRED=['直立長高','明顯彎向開口','只輕微彎曲','細長淡黃（黃化）'];
+const ANS={up:0,side:1,down:2,dark:3};
+let lids=[0,1,2],preds=[],day=0,timer=null,score=0,finished=false;
+
+function dims(type,d){
+ const h=Math.min(4+d*(type=='dark'?4.2:3.5),50);
+ const off=type=='side'?Math.min(d,9)*2.2:type=='down'?Math.sin(d/2)*2+Math.min(d,10)*0.5:0;
+ return {h,off};
+}
+function draw(cv,type,d){
+ const g=cv.getContext('2d');
+ g.fillStyle='#bfe3f5';g.fillRect(0,0,64,72);
+ g.fillStyle='#6b6b78';
+ g.fillRect(4,3,2,58);g.fillRect(58,3,2,58);g.fillRect(4,3,56,2);g.fillRect(4,59,56,2);
+ g.fillStyle='#ffe34d';
+ if(type=='up')g.fillRect(20,3,24,2);
+ if(type=='side')g.fillRect(58,20,2,26);
+ if(type=='down')g.fillRect(12,59,40,2);
+ g.fillStyle='#ffd23a';
+ if(type=='up')for(let y=8;y<34;y+=5)for(const x of[24,32,40])g.fillRect(x,y,1,2);
+ if(type=='side')for(let x=56;x>40;x-=4)for(const y of[26,33,40])g.fillRect(x,y,2,1);
+ if(type=='down')for(let y=56;y>46;y-=3)for(const x of[16,28,48])g.fillRect(x,y,1,2);
+ g.fillStyle='#a8643a';g.fillRect(24,62,16,10);
+ g.fillStyle='#8a4e2a';g.fillRect(24,62,16,2);
+ const {h,off}=dims(type,d);
+ g.fillStyle=type=='dark'?'#e6dc8a':'#2f9e44';
+ let tx=32,ty=61;
+ for(let i=0;i<=h;i++){const t=i/h;tx=Math.round(32+off*t*t);ty=61-i;g.fillRect(tx,ty,type=='down'||type=='dark'?1:2,1)}
+ g.fillStyle=type=='dark'?'#f1ecb0':'#5fd06e';
+ if(d>0){g.fillRect(tx-4,ty+1,4,2);g.fillRect(tx+2,ty,4,2);if(d>5){g.fillRect(tx-3,ty+8,3,2);g.fillRect(tx+2,ty+12,3,2)}}
+ else{g.fillStyle='#8bd17c';g.fillRect(31,59,2,2)}
+}
+function info(type,d){
+ const {h,off}=dims(type,d);
+ return {cm:(h/4).toFixed(1),ang:Math.round(Math.atan2(off,h)*180/Math.PI)};
+}
+
+function setup(){
+ clearInterval(timer);day=0;finished=false;score=0;
+ const lo=LID.map(x=>`<option>${x[1]}</option>`).join('');
+ const po=PRED.map(x=>`<option>${x}</option>`).join('');
+ app.innerHTML=`<div class="card"><h2>步驟 1：安裝蓋子並預測</h2>
+ <p>把幼苗放進紙盒，蓋子的開孔決定光從哪裡進來，也可以選「完全遮光」。為三組選擇不同的蓋子位置，並預測 14 天後莖會怎麼長。</p>
+ <div class="g3">${[0,1,2].map(i=>`<div><b>第 ${i+1} 組</b><br>蓋子：<select id="l${i}">${lo}</select><br>預測：<select id="p${i}"><option value="">請選擇</option>${po}</select></div>`).join('')}</div>
+ <div id="m"></div><button class="btn" id="go">開始 14 天觀察</button></div>`;
+ [0,1,2].forEach(i=>$('#l'+i).selectedIndex=i);
+ $('#go').onclick=()=>{
+  lids=[0,1,2].map(i=>$('#l'+i).selectedIndex);
+  preds=[0,1,2].map(i=>$('#p'+i).value);
+  if(new Set(lids).size<3)return $('#m').innerHTML='<div class="msg bad">三組要用三種不同的蓋子位置，才能比較。</div>';
+  if(preds.includes(''))return $('#m').innerHTML='<div class="msg bad">請先替三組都做出預測。</div>';
+  main();
+ };
+}
+
+function main(){
+ app.innerHTML=`<div class="card"><h2>步驟 2：每天觀察</h2>
+ <div class="g3">${lids.map((l,i)=>`<div><canvas id="c${i}" width="64" height="72"></canvas><b>第 ${i+1} 組：${LID[l][1]}</b><br>${LID[l][2]}</div>`).join('')}</div>
+ <p>第 <b id="dn">0</b> / 14 天　<span id="inf"></span></p>
+ <input type="range" id="sl" min="0" max="14" value="0" aria-label="天數">
+ <div><button class="btn alt" id="pv">◀ 前一天</button><button class="btn" id="nx">後一天 ▶</button><button class="btn alt" id="au">▶▶ 自動播放</button></div>
+ <h2 style="margin-top:12px">生長紀錄（顏色越深＝越高，點方格可跳到該天）</h2>
+ ${lids.map((l,i)=>`<div>第 ${i+1} 組：${LID[l][1]}</div><div class="grid" id="gr${i}"></div>`).join('')}
+ <div id="res"></div></div>`;
+ lids.forEach((l,i)=>{
+  $('#gr'+i).innerHTML=Array.from({length:14},(_,k)=>`<i data-d="${k+1}" title="第${k+1}天"></i>`).join('');
+  $('#gr'+i).onclick=e=>{if(e.target.dataset.d)go(+e.target.dataset.d)};
+ });
+ $('#sl').oninput=e=>go(+e.target.value);
+ $('#pv').onclick=()=>go(day-1);$('#nx').onclick=()=>go(day+1);
+ $('#au').onclick=()=>{
+  clearInterval(timer);if(day>=14)go(0);
+  timer=setInterval(()=>{if(day>=14)return clearInterval(timer);go(day+1)},700);
+ };
+ go(0);
+}
+function go(d){
+ day=Math.max(0,Math.min(14,d));
+ $('#dn').textContent=day;$('#sl').value=day;
+ const t=LID.map(x=>x[0]);
+ lids.forEach((l,i)=>{
+  draw($('#c'+i),LID[l][0],day);
+  [...$('#gr'+i).children].forEach((c,k)=>{
+   const dd=k+1,{h}=dims(LID[l][0],dd);
+   c.className=(dd<=day?(LID[l][0]=='dark'?'y':'l')+Math.min(4,1+Math.floor(h/13)):'')+(dd==day?' cur':'');
+  });
+ });
+ $('#inf').innerHTML=lids.map((l,i)=>{const o=info(LID[l][0],day);return `第${i+1}組 ${o.cm}cm、偏${o.ang}°`}).join('；');
+ if(day==14&&!finished){finished=true;clearInterval(timer);result()}
+}
+function result(){
+ let ok=0;const rows=lids.map((l,i)=>{const r=preds[i]==PRED[ANS[LID[l][0]]];if(r){ok++;score+=10}return `第${i+1}組（${LID[l][1]}）：你預測「${preds[i]}」${r?'✅':'❌，結果是「'+PRED[ANS[LID[l][0]]]+'」'}`}).join('<br>');
+ $('#res').innerHTML=`<div class="msg"><b>14 天觀察完成！</b><br>${rows}<br>預測得分：${score} / 30<br>
+ • 蓋子向上：光從正上方來，莖直立長高。<br>• 蓋子側面：光從單側來，莖明顯彎向開口（向光性）。<br>• 蓋子向下：莖同時受向光性與背地性影響，彎曲不如側面明顯（遊戲為簡化呈現）。<br>• 完全遮光：沒有光就合成不出足夠葉綠素，幼苗呈淡黃色、細長，這是黃化現象。</div>
+ <p><button class="btn" id="qz">挑戰 2 題小測驗</button></p>`;
+ $('#qz').onclick=()=>quiz(0);
+}
+const Q=[
+ ['哪一組的莖彎向光源最明顯？',['蓋子向上','蓋子向下','蓋子側面'],2,'光只從單側來，背光側生長素較多、長得較快，莖就彎向光源。'],
+ ['這個實驗三組只改變什麼條件，才能公平比較？',['植物種類','光進入的方向','澆水量'],1,'自變項是光的方向，其他條件都要保持相同。']
+];
+function quiz(i){
+ if(i>=Q.length){
+  $('#res').innerHTML=`<div class="msg"><b>總分：${score} / 50</b>　${score>=45?'🏆 追光小博士':score>=30?'🌻 優秀實驗員':'🌱 繼續努力'}</div><p>想一想：向光性對植物有什麼好處？（提示：光合作用）</p><button class="btn" onclick="setup()">重新做一次實驗</button>`;return;
+ }
+ const [t,o,a,e]=Q[i];
+ $('#res').innerHTML=`<h2>${i+1}. ${t}</h2>${o.map((x,k)=>`<button class="opt" data-k="${k}">${x}</button>`).join('')}<div id="qm"></div>`;
+ let got=false;
+ document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+  if(got)return;
+  if(+b.dataset.k==a){got=true;b.classList.add('ok');score+=10;$('#qm').innerHTML=`<div class="msg">✅ ${e}</div><p><button class="btn" id="n2">繼續</button></p>`;$('#n2').onclick=()=>quiz(i+1)}
+  else{b.classList.add('no');$('#qm').innerHTML='<div class="msg bad">再想想，換一個選項。</div>'}
+ });
+}
+setup();
+</script>
+</body>
+</html>
